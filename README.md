@@ -79,15 +79,47 @@ This is a standard Next.js app, so it deploys for free on [Vercel](https://verce
 ## Data model
 
 - **Member** — name, unique username, unique email, bcrypt password hash, `isAdmin` flag,
-  `mustResetPassword` flag.
+  `mustResetPassword` flag, `dietaryRestrictions` (list of tags, e.g. vegan/vegetarian/gluten-free).
 - **PasswordResetToken** — a one-time, hashed, 1-hour-expiring token tied to a Member, created on a
   "forgot password" request and consumed by the reset-password page.
-- **Meal** — title, description, serve time, signup deadline.
-- **Signup** — links a Member to a Meal. `ACTIVE` means they're going. `OPEN` means a member released
-  the spot after the deadline and it's available for anyone else to claim.
+- **Meal** — title, description, serve time, signup deadline, optional list of **MealOption**s
+  (e.g. "Meat" / "Fish").
+- **MealOption** — a named choice belonging to a Meal.
+- **Signup** — links a Member to a Meal, and optionally to a MealOption if the meal has any. `ACTIVE`
+  means they're going. `OPEN` means a member released the spot after the deadline and it's available
+  for anyone else to claim (for a meal with options, it's only claimable by someone picking the same
+  option).
 - **Review** — one per Member per Meal (editable). `rating` (0-5), `wouldSeeAgain`
   (`YES`/`INDIFFERENT`/`NO`), and an optional `comment`. Can only be submitted once the meal's
   `servedAt` has passed.
+
+## Dietary restrictions
+
+Each member can have one or more dietary restriction tags (vegan, vegetarian, pescatarian,
+gluten-free, dairy-free, nut allergy, other).
+
+- Set when a member is added, or edited any time via "Edit diet" next to their name in the
+  "Members" section of `/staff` or `/admin/members`.
+- Shown as small badges next to a member's name **only to staff / admin members** — in the "Add a
+  member" form, the members list, and next to each signed-up member on the staff dashboard roster,
+  so kitchen staff preparing/ordering food can see restrictions at a glance. Not shown to other
+  regular members (the public `/api/meals` roster only includes a member's name unless the request
+  is staff-authenticated).
+
+## Meal options
+
+Staff can give a meal multiple options (e.g. Wednesday Lunch's "Meat" / "Fish" choice) by entering a
+comma-separated list when creating it. This is general-purpose and works on any meal, not just
+Wednesdays — leave it blank for a normal meal with no choice.
+
+- If a meal has options, members must pick one when signing up ("Sign up — Meat" / "Sign up — Fish"),
+  and can only have one active signup per meal (picking an option doesn't let you double up).
+- The staff dashboard shows a per-option count above the roster (e.g. `Meat: 2 · Fish: 1`), and each
+  signed-up member's option appears next to their name.
+- When someone releases their spot after the deadline, the released slot remembers which option it
+  was for, so the open-spot listing (and the "Claim" button members see) is option-specific — e.g.
+  "Claim Fish spot (1 available)" — rather than a generic open spot that could be claimed for the
+  wrong option.
 
 ## Reviews
 

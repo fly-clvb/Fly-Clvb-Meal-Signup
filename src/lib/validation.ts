@@ -22,3 +22,22 @@ export function isValidWouldSeeAgain(
 ): value is (typeof WOULD_SEE_AGAIN_VALUES)[number] {
   return typeof value === "string" && (WOULD_SEE_AGAIN_VALUES as readonly string[]).includes(value);
 }
+
+export const DIETARY_RESTRICTION_VALUES = [
+  "VEGAN",
+  "VEGETARIAN",
+  "PESCATARIAN",
+  "GLUTEN_FREE",
+  "DAIRY_FREE",
+  "NUT_ALLERGY",
+  "OTHER",
+] as const;
+
+export function isValidDietaryRestrictionList(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (v) => typeof v === "string" && (DIETARY_RESTRICTION_VALUES as readonly string[]).includes(v)
+    )
+  );
+}

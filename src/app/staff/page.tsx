@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import StaffMealForm from "@/components/StaffMealForm";
 import MembersPanel from "@/components/MembersPanel";
 import StaffReviewsPanel from "@/components/StaffReviewsPanel";
+import DietaryBadges from "@/components/DietaryBadges";
 import { MealDTO } from "@/lib/types";
 import { formatMealTime, formatDeadline } from "@/lib/time";
 
@@ -132,9 +133,27 @@ export default function StaffPage() {
               )}
 
               <p className="text-sm font-medium text-parchment mt-4">{active.length} signed up</p>
-              <ul className="text-sm text-muted list-disc list-inside mt-1">
+              {meal.options.length > 0 && (
+                <p className="text-xs text-muted mb-1">
+                  {meal.options
+                    .map(
+                      (opt) =>
+                        `${opt.label}: ${active.filter((s) => s.mealOption?.id === opt.id).length}`
+                    )
+                    .join(" · ")}
+                </p>
+              )}
+              <ul className="text-sm text-muted list-disc list-inside mt-1 space-y-1">
                 {active.map((s) => (
-                  <li key={s.id}>{s.member?.name}</li>
+                  <li key={s.id}>
+                    <span className="text-parchment">{s.member?.name}</span>
+                    {s.mealOption ? ` (${s.mealOption.label})` : ""}
+                    {s.member?.dietaryRestrictions && s.member.dietaryRestrictions.length > 0 && (
+                      <span className="ml-2">
+                        <DietaryBadges restrictions={s.member.dietaryRestrictions} />
+                      </span>
+                    )}
+                  </li>
                 ))}
               </ul>
 
@@ -143,7 +162,10 @@ export default function StaffPage() {
                   <p className="font-medium text-gold-soft">{open.length} open spot(s)</p>
                   <ul className="text-muted list-disc list-inside">
                     {open.map((s) => (
-                      <li key={s.id}>released by {s.releasedBy?.name ?? "unknown"}</li>
+                      <li key={s.id}>
+                        released by {s.releasedBy?.name ?? "unknown"}
+                        {s.mealOption ? ` (${s.mealOption.label})` : ""}
+                      </li>
                     ))}
                   </ul>
                 </div>

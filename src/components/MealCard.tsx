@@ -21,11 +21,16 @@ export default function MealCard({
   const open = meal.signups.filter((s) => s.status === "OPEN");
   const mine = active.find((s) => s.member?.id === memberId);
   const deadlinePassed = new Date() >= new Date(meal.signupDeadline);
+  const hasOptions = meal.options.length > 0;
 
-  async function act(path: "signup" | "release" | "claim") {
+  async function act(path: "signup" | "release" | "claim", mealOptionId?: string) {
     setBusy(true);
     setError(null);
-    const res = await fetch(`/api/meals/${meal.id}/${path}`, { method: "POST" });
+    const res = await fetch(`/api/meals/${meal.id}/${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(mealOptionId ? { mealOptionId } : {}),
+    });
     const data = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) {
@@ -64,21 +69,28 @@ export default function MealCard({
         >
           {active.length} signed up {showRoster ? "▲" : "▼"}
         </button>
-        {mine && <span className="text-gold font-medium">You&apos;re in</span>}
+        {mine && (
+          <span className="text-gold font-medium">
+            You&apos;re in{mine.mealOption ? ` (${mine.mealOption.label})` : ""}
+          </span>
+        )}
       </div>
 
       {showRoster && (
         <ul className="mt-2 text-sm text-muted list-disc list-inside space-y-0.5">
           {active.length === 0 && <li className="list-none text-muted/60">No one yet</li>}
           {active.map((s) => (
-            <li key={s.id}>{s.member?.name}</li>
+            <li key={s.id}>
+              {s.member?.name}
+              {s.mealOption ? ` (${s.mealOption.label})` : ""}
+            </li>
           ))}
         </ul>
       )}
 
       {error && <p className="text-sm text-danger mt-3">{error}</p>}
 
-      <div className="mt-4 flex gap-2">
+      <div className="mt-4 flex flex-wrap gap-2">
         {mine ? (
           <button
             onClick={() => act("release")}
@@ -88,13 +100,46 @@ export default function MealCard({
             Release my spot
           </button>
         ) : !deadlinePassed ? (
-          <button
-            onClick={() => act("signup")}
-            disabled={busy}
-            className="text-sm px-3 py-1.5 rounded bg-gold hover:bg-gold-soft text-ink font-medium disabled:opacity-50"
-          >
-            Sign up
-          </button>
+          hasOptions ? (
+            meal.options.map((opt) => (
+              <button
+                key={opt.id}
+                onClick={() => act("signup", opt.id)}
+                disabled={busy}
+                className="text-sm px-3 py-1.5 rounded bg-gold hover:bg-gold-soft text-ink font-medium disabled:opacity-50"
+              >
+                Sign up — {opt.label}
+              </button>
+            ))
+          ) : (
+            <button
+              onClick={() => act("signup")}
+              disabled={busy}
+              className="text-sm px-3 py-1.5 rounded bg-gold hover:bg-gold-soft text-ink font-medium disabled:opacity-50"
+            >
+              Sign up
+            </button>
+          )
+        ) : hasOptions ? (
+          (() => {
+            const optionsWithOpenSlots = meal.options
+              .map((opt) => ({ opt, count: open.filter((s) => s.mealOption?.id === opt.id).length }))
+              .filter((o) => o.count > 0);
+            return optionsWithOpenSlots.length > 0 ? (
+              optionsWithOpenSlots.map(({ opt, count }) => (
+                <button
+                  key={opt.id}
+                  onClick={() => act("claim", opt.id)}
+                  disabled={busy}
+                  className="text-sm px-3 py-1.5 rounded bg-gold hover:bg-gold-soft text-ink font-medium disabled:opacity-50"
+                >
+                  Claim {opt.label} spot ({count} available)
+                </button>
+              ))
+            ) : (
+              <span className="text-sm text-muted/60">No open spots</span>
+            );
+          })()
         ) : open.length > 0 ? (
           <button
             onClick={() => act("claim")}

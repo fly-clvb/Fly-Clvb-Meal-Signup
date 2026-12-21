@@ -7,6 +7,7 @@ export default function StaffMealForm({ onCreated }: { onCreated: () => void }) 
   const [description, setDescription] = useState("");
   const [servedAt, setServedAt] = useState("");
   const [signupDeadline, setSignupDeadline] = useState("");
+  const [optionsText, setOptionsText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -14,6 +15,10 @@ export default function StaffMealForm({ onCreated }: { onCreated: () => void }) 
     e.preventDefault();
     setSubmitting(true);
     setError(null);
+    const options = optionsText
+      .split(",")
+      .map((o) => o.trim())
+      .filter((o) => o.length > 0);
     const res = await fetch("/api/meals", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -22,6 +27,7 @@ export default function StaffMealForm({ onCreated }: { onCreated: () => void }) 
         description: description || null,
         servedAt,
         signupDeadline: signupDeadline || undefined,
+        options,
       }),
     });
     const data = await res.json().catch(() => ({}));
@@ -34,6 +40,7 @@ export default function StaffMealForm({ onCreated }: { onCreated: () => void }) 
     setDescription("");
     setServedAt("");
     setSignupDeadline("");
+    setOptionsText("");
     onCreated();
   }
 
@@ -82,6 +89,21 @@ export default function StaffMealForm({ onCreated }: { onCreated: () => void }) 
             className="w-full bg-ink border border-ink-border rounded px-3 py-2 text-sm text-parchment [color-scheme:dark] focus:outline-none focus:border-gold"
           />
         </div>
+      </div>
+      <div>
+        <label className="block text-xs tracking-wide text-muted mb-1">
+          Meal options (optional — e.g. for Wednesday&apos;s meat/fish choice)
+        </label>
+        <input
+          value={optionsText}
+          onChange={(e) => setOptionsText(e.target.value)}
+          placeholder="Meat, Fish"
+          className="w-full bg-ink border border-ink-border rounded px-3 py-2 text-sm text-parchment focus:outline-none focus:border-gold"
+        />
+        <p className="text-xs text-muted mt-1">
+          Comma-separated. Leave blank for a normal meal with no choice. If set, members pick one
+          option when they sign up.
+        </p>
       </div>
       {error && <p className="text-sm text-danger">{error}</p>}
       <button

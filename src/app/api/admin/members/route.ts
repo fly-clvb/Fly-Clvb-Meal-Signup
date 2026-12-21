@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { DietaryRestriction } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/password";
 import { canManageMembers } from "@/lib/memberAuth";
-import { isValidUsername, isValidEmail } from "@/lib/validation";
+import { isValidUsername, isValidEmail, isValidDietaryRestrictionList } from "@/lib/validation";
 
 export async function GET() {
   if (!(await canManageMembers())) {
@@ -17,6 +18,7 @@ export async function GET() {
       email: true,
       isAdmin: true,
       mustResetPassword: true,
+      dietaryRestrictions: true,
       createdAt: true,
     },
   });
@@ -33,6 +35,9 @@ export async function POST(req: NextRequest) {
   const username = typeof body?.username === "string" ? body.username.trim() : "";
   const email = typeof body?.email === "string" ? body.email.trim() : "";
   const isAdmin = body?.isAdmin === true;
+  const dietaryRestrictions = isValidDietaryRestrictionList(body?.dietaryRestrictions)
+    ? body.dietaryRestrictions
+    : [];
 
   if (!name || name.length > 60) {
     return NextResponse.json({ error: "Enter a name." }, { status: 400 });
@@ -67,7 +72,15 @@ export async function POST(req: NextRequest) {
 
   try {
     const member = await prisma.member.create({
-      data: { name, username, email, passwordHash, isAdmin, mustResetPassword: true },
+      data: {
+        name,
+        username,
+        email,
+        passwordHash,
+        isAdmin,
+        mustResetPassword: true,
+        dietaryRestrictions: dietaryRestrictions as DietaryRestriction[],
+      },
       select: {
         id: true,
         name: true,
@@ -75,6 +88,7 @@ export async function POST(req: NextRequest) {
         email: true,
         isAdmin: true,
         mustResetPassword: true,
+        dietaryRestrictions: true,
         createdAt: true,
       },
     });

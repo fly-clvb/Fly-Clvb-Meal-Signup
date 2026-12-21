@@ -7,15 +7,26 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum DietaryRestriction {
+  VEGAN
+  VEGETARIAN
+  PESCATARIAN
+  GLUTEN_FREE
+  DAIRY_FREE
+  NUT_ALLERGY
+  OTHER
+}
+
 model Member {
-  id                String   @id @default(cuid())
-  name              String
-  username          String   @unique
-  email             String   @unique
-  passwordHash      String
-  isAdmin           Boolean  @default(false)
-  mustResetPassword Boolean  @default(true)
-  createdAt         DateTime @default(now())
+  id                  String               @id @default(cuid())
+  name                String
+  username            String               @unique
+  email               String               @unique
+  passwordHash        String
+  isAdmin             Boolean              @default(false)
+  mustResetPassword   Boolean              @default(true)
+  dietaryRestrictions DietaryRestriction[]
+  createdAt           DateTime             @default(now())
 
   signups             Signup[]             @relation("MemberSignups")
   releasedSlots       Signup[]             @relation("ReleasedBy")
@@ -44,6 +55,17 @@ model Meal {
 
   signups Signup[]
   reviews Review[]
+  options MealOption[]
+}
+
+model MealOption {
+  id    String @id @default(cuid())
+  label String
+
+  mealId String
+  meal   Meal   @relation(fields: [mealId], references: [id], onDelete: Cascade)
+
+  signups Signup[]
 }
 
 enum SignupStatus {
@@ -63,6 +85,9 @@ model Signup {
 
   releasedById String?
   releasedBy   Member? @relation("ReleasedBy", fields: [releasedById], references: [id])
+
+  mealOptionId String?
+  mealOption   MealOption? @relation(fields: [mealOptionId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import DietaryBadges from "@/components/DietaryBadges";
+import DietaryCheckboxGroup from "@/components/DietaryCheckboxGroup";
 
 type MemberRow = {
   id: string;
@@ -9,6 +11,7 @@ type MemberRow = {
   email: string;
   isAdmin: boolean;
   mustResetPassword: boolean;
+  dietaryRestrictions: string[];
   createdAt: string;
 };
 
@@ -19,9 +22,12 @@ export default function MembersPanel() {
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
+  const [dietaryRestrictions, setDietaryRestrictions] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingRestrictions, setEditingRestrictions] = useState<string[]>([]);
 
   const load = useCallback(() => {
     fetch("/api/admin/members").then(async (res) => {
@@ -46,7 +52,7 @@ export default function MembersPanel() {
     const res = await fetch("/api/admin/members", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, username, email, isAdmin }),
+      body: JSON.stringify({ name, username, email, isAdmin, dietaryRestrictions }),
     });
     const data = await res.json().catch(() => ({}));
     setSubmitting(false);
@@ -61,6 +67,7 @@ export default function MembersPanel() {
     setUsername("");
     setEmail("");
     setIsAdmin(false);
+    setDietaryRestrictions([]);
     load();
   }
 
@@ -84,6 +91,21 @@ export default function MembersPanel() {
     setNotice(
       `Reset "${member.username}"'s password — temporary password: ${data.temporaryPassword}.`
     );
+    load();
+  }
+
+  function startEditingDietary(member: MemberRow) {
+    setEditingId(member.id);
+    setEditingRestrictions(member.dietaryRestrictions);
+  }
+
+  async function saveDietary(member: MemberRow) {
+    await fetch(`/api/admin/members/${member.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dietaryRestrictions: editingRestrictions }),
+    });
+    setEditingId(null);
     load();
   }
 
@@ -132,6 +154,12 @@ export default function MembersPanel() {
             />
           </div>
         </div>
+        <div>
+          <label className="block text-xs tracking-wide text-muted mb-1">
+            Dietary restrictions (optional)
+          </label>
+          <DietaryCheckboxGroup value={dietaryRestrictions} onChange={setDietaryRestrictions} />
+        </div>
         <label className="flex items-center gap-2 text-sm text-parchment/90">
           <input
             type="checkbox"
@@ -158,32 +186,67 @@ export default function MembersPanel() {
         {members?.length === 0 && <p className="text-sm text-muted">No members yet.</p>}
         <ul className="divide-y divide-ink-border">
           {members?.map((m) => (
-            <li key={m.id} className="py-2 flex items-center justify-between gap-3 text-sm">
-              <div>
-                <p className="font-medium text-parchment">
-                  {m.name} <span className="text-muted">@{m.username}</span>
-                </p>
-                <p className="text-xs text-muted">{m.email}</p>
-                <p className="text-xs text-muted">
-                  {m.isAdmin && "Admin"}
-                  {m.isAdmin && m.mustResetPassword && " · "}
-                  {m.mustResetPassword && "Needs to set a password"}
-                </p>
+            <li key={m.id} className="py-2 text-sm">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="font-medium text-parchment">
+                    {m.name} <span className="text-muted">@{m.username}</span>
+                  </p>
+                  <p className="text-xs text-muted">{m.email}</p>
+                  <p className="text-xs text-muted">
+                    {m.isAdmin && "Admin"}
+                    {m.isAdmin && m.mustResetPassword && " · "}
+                    {m.mustResetPassword && "Needs to set a password"}
+                  </p>
+                  {m.dietaryRestrictions.length > 0 && (
+                    <div className="mt-1">
+                      <DietaryBadges restrictions={m.dietaryRestrictions} />
+                    </div>
+                  )}
+                </div>
+                <div className="flex gap-2 whitespace-nowrap">
+                  <button
+                    onClick={() => startEditingDietary(m)}
+                    className="text-xs text-gold hover:text-gold-soft hover:underline"
+                  >
+                    Edit diet
+                  </button>
+                  <button
+                    onClick={() => toggleAdmin(m)}
+                    className="text-xs text-gold hover:text-gold-soft hover:underline"
+                  >
+                    {m.isAdmin ? "Remove admin" : "Make admin"}
+                  </button>
+                  <button
+                    onClick={() => resetPassword(m)}
+                    className="text-xs text-danger hover:underline"
+                  >
+                    Reset password
+                  </button>
+                </div>
               </div>
-              <div className="flex gap-2 whitespace-nowrap">
-                <button
-                  onClick={() => toggleAdmin(m)}
-                  className="text-xs text-gold hover:text-gold-soft hover:underline"
-                >
-                  {m.isAdmin ? "Remove admin" : "Make admin"}
-                </button>
-                <button
-                  onClick={() => resetPassword(m)}
-                  className="text-xs text-danger hover:underline"
-                >
-                  Reset password
-                </button>
-              </div>
+              {editingId === m.id && (
+                <div className="mt-2 pt-2 border-t border-ink-border space-y-2">
+                  <DietaryCheckboxGroup
+                    value={editingRestrictions}
+                    onChange={setEditingRestrictions}
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => saveDietary(m)}
+                      className="text-xs bg-gold hover:bg-gold-soft text-ink rounded px-3 py-1 font-medium"
+                    >
+                      Save
+                    </button>
+                    <button
+                      onClick={() => setEditingId(null)}
+                      className="text-xs text-muted hover:text-gold"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
             </li>
           ))}
         </ul>

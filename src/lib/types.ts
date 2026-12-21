@@ -1,8 +1,14 @@
+export type MealOptionDTO = {
+  id: string;
+  label: string;
+};
+
 export type SignupDTO = {
   id: string;
   status: "ACTIVE" | "OPEN";
-  member: { id: string; name: string } | null;
+  member: { id: string; name: string; dietaryRestrictions?: string[] } | null;
   releasedBy: { id: string; name: string } | null;
+  mealOption: MealOptionDTO | null;
   createdAt: string;
 };
 
@@ -13,6 +19,7 @@ export type MealDTO = {
   servedAt: string;
   signupDeadline: string;
   signups: SignupDTO[];
+  options: MealOptionDTO[];
 };
 
 export type WouldSeeAgain = "YES" | "INDIFFERENT" | "NO";

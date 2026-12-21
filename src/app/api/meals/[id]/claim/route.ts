@@ -1,9 +1,9 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentMember } from "@/lib/memberAuth";
 
 export async function POST(
-  _req: Request,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const member = await getCurrentMember();
@@ -12,7 +12,10 @@ export async function POST(
   }
   const { id: mealId } = await params;
 
-  const meal = await prisma.meal.findUnique({ where: { id: mealId } });
+  const meal = await prisma.meal.findUnique({
+    where: { id: mealId },
+    include: { options: true },
+  });
   if (!meal) {
     return NextResponse.json({ error: "Meal not found." }, { status: 404 });
   }
@@ -24,8 +27,23 @@ export async function POST(
     return NextResponse.json({ error: "You're already signed up." }, { status: 409 });
   }
 
+  const body = await req.json().catch(() => ({}));
+  const mealOptionId = typeof body?.mealOptionId === "string" ? body.mealOptionId : null;
+
+  if (meal.options.length > 0 && !meal.options.some((o) => o.id === mealOptionId)) {
+    return NextResponse.json(
+      { error: "Choose which meal option's open spot to claim." },
+      { status: 400 }
+    );
+  }
+
   const openSlot = await prisma.signup.findFirst({
-    where: { mealId, status: "OPEN", memberId: null },
+    where: {
+      mealId,
+      status: "OPEN",
+      memberId: null,
+      mealOptionId: meal.options.length > 0 ? mealOptionId : null,
+    },
     orderBy: { createdAt: "asc" },
   });
   if (!openSlot) {

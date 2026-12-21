@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { DietaryRestriction } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/password";
 import { canManageMembers } from "@/lib/memberAuth";
+import { isValidDietaryRestrictionList } from "@/lib/validation";
 
 export async function PATCH(
   req: NextRequest,
@@ -16,6 +18,9 @@ export async function PATCH(
   const data: Record<string, unknown> = {};
   if (typeof body?.isAdmin === "boolean") {
     data.isAdmin = body.isAdmin;
+  }
+  if (isValidDietaryRestrictionList(body?.dietaryRestrictions)) {
+    data.dietaryRestrictions = body.dietaryRestrictions as DietaryRestriction[];
   }
   if (body?.resetPassword === true) {
     const defaultPassword = process.env.DEFAULT_PASSWORD ?? "welcome123";
@@ -32,6 +37,7 @@ export async function PATCH(
       username: true,
       isAdmin: true,
       mustResetPassword: true,
+      dietaryRestrictions: true,
       createdAt: true,
     },
   });
