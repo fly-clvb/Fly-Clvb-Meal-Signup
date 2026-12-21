@@ -1,36 +1,107 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Meal Sign-Up
 
-## Getting Started
+A small web app that replaces the weekly meal sign-up spreadsheet.
 
-First, run the development server:
+- Staff (or an admin member) create a username for each member. Members log in with that username
+  and a shared temporary password, then immediately set their own password.
+- Each meal has a signup deadline (default 8:30am the day of the meal, overridable per meal).
+- Before the deadline, anyone can sign up or cancel freely.
+- After the deadline, signups lock. A member who can't make it anymore can **release** their spot,
+  which becomes claimable by anyone who missed the original signup window.
+- Staff log in with a shared staff code to post the week's meals (title, menu description, date/time,
+  deadline) and see the roster for ordering.
+- Once a meal has happened, any member can rate it (0-5 stars), say whether they'd want it again
+  (yes/indifferent/no), and leave an optional comment. Staff see the aggregated ratings and every
+  comment per meal.
+
+## Running locally
 
 ```bash
+npm install
+npx prisma db push   # creates/updates the local SQLite database
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. Staff access is at `/staff`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Configuration lives in `.env`:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `DATABASE_URL` — defaults to a local SQLite file (`file:./dev.db`).
+- `STAFF_CODE` — the shared passcode staff enter at `/staff` to manage meals and members. **Change this from the default before real use.**
+- `SESSION_SECRET` — random string used to sign the staff session cookie. **Change this too.**
+- `DEFAULT_PASSWORD` — the temporary password assigned to every new or reset member account. Members
+  are required to change it on first login. **Change this from the default before real use.**
+- `APP_URL` — the public base URL used to build links in emails (e.g. password reset links).
+- `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `FROM_EMAIL` — optional. If any are unset,
+  emails are logged to the server console instead of sent, so "forgot password" still works for local
+  testing. Set all of them to actually send email (e.g. Gmail SMTP with an
+  [app password](https://support.google.com/accounts/answer/185833), or any other SMTP provider).
 
-## Learn More
+## Deploying
 
-To learn more about Next.js, take a look at the following resources:
+This is a standard Next.js app, so it deploys for free on [Vercel](https://vercel.com):
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Push this project to a GitHub repo.
+2. Import the repo on Vercel.
+3. SQLite doesn't work on Vercel's serverless filesystem, so add a free Postgres database —
+   easiest is Vercel's own Storage tab (Neon-backed Postgres) — and copy the connection string.
+4. In `prisma/schema.prisma`, change the datasource provider from `sqlite` to `postgresql`.
+5. Set the `DATABASE_URL`, `STAFF_CODE`, `SESSION_SECRET`, `DEFAULT_PASSWORD`, `APP_URL` (your real
+   domain), and the `SMTP_*`/`FROM_EMAIL` variables in the Vercel project settings (use a long random
+   value for `SESSION_SECRET`, e.g. `openssl rand -hex 32`). Without the SMTP variables set, "forgot
+   password" emails will only show up in Vercel's function logs, not in anyone's inbox.
+6. Run `npx prisma db push` once (locally, pointed at the production `DATABASE_URL`) to create the
+   tables, then deploy.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Data model
 
-## Deploy on Vercel
+- **Member** — name, unique username, unique email, bcrypt password hash, `isAdmin` flag,
+  `mustResetPassword` flag.
+- **PasswordResetToken** — a one-time, hashed, 1-hour-expiring token tied to a Member, created on a
+  "forgot password" request and consumed by the reset-password page.
+- **Meal** — title, description, serve time, signup deadline.
+- **Signup** — links a Member to a Meal. `ACTIVE` means they're going. `OPEN` means a member released
+  the spot after the deadline and it's available for anyone else to claim.
+- **Review** — one per Member per Meal (editable). `rating` (0-5), `wouldSeeAgain`
+  (`YES`/`INDIFFERENT`/`NO`), and an optional `comment`. Can only be submitted once the meal's
+  `servedAt` has passed.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Reviews
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Members rate past meals at `/history` ("Rate meals" in the header) — one review per meal,
+  editable any time.
+- Any member can review any past meal; it's not limited to people who signed up for it.
+- Staff see the aggregate rating and every individual comment (with the reviewer's name) in the
+  "Past meals & reviews" section of `/staff`. Review access is tied to the staff passcode, not the
+  `isAdmin` member flag — account management and meal/review management are separate permissions.
+
+## Member accounts
+
+There's no public signup. Only staff (shared passcode at `/staff`) and members flagged `isAdmin`
+can create accounts — a name, a username (3-30 characters, letters/numbers/`.`/`_`/`-`), and an email
+(required, unique — used for account recovery). New accounts start with the shared
+`DEFAULT_PASSWORD` and `mustResetPassword: true`, so the new member is forced to set their own
+password the first time they log in.
+
+- **Staff** manage members from the "Members" section of the `/staff` dashboard.
+- **Admin members** (flagged by staff) get a "Members" link in the header pointing to
+  `/admin/members` — the same management UI, reachable with their own login instead of the staff
+  passcode.
+- Either can promote/demote a member's admin flag, or reset a member's password back to
+  `DEFAULT_PASSWORD` (sets `mustResetPassword: true` again) if they forget it.
+- Any logged-in member can change their own password any time from the "change password" link in
+  the header (`/account`).
+
+## Forgot username / password
+
+From the log-in page, "Forgot username?" and "Forgot password?" both just ask for the account's
+email, and always show the same generic confirmation message — whether or not that email matches an
+account — so the page can't be used to check who has an account.
+
+- **Forgot username** emails the username straight away, if the email matches an account.
+- **Forgot password** emails a one-time link (`/reset-password?token=...`) that expires in 1 hour or
+  after first use, whichever comes first. Submitting a new password there logs the member in
+  immediately and clears `mustResetPassword` — it counts as the member actively choosing their own
+  password, same as the forced first-login flow.
+- Without `SMTP_*` configured, the email body (including the reset link) is printed to the server
+  console instead of sent — useful for local testing, not for real members.
