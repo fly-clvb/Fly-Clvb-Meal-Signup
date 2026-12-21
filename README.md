@@ -2,6 +2,27 @@
 
 A small web app that replaces the weekly meal sign-up spreadsheet.
 
+## Ownership & handoff
+
+This project is meant to outlive any one member. Current setup:
+
+- **Code**: owned by the `fly-clvb` GitHub Organization (not a personal account) —
+  https://github.com/fly-clvb/Fly-Clvb-Meal-Signup. The repo is **public** (required for free
+  auto-deploy from an org — see below); there are no secrets in it, `.env` is gitignored.
+- **Hosting**: deployed on Vercel's free Hobby plan, currently under one person's personal Vercel
+  account (Vercel's free tier doesn't support shared team access — that requires a paid Pro plan).
+- **Database**: a free Prisma Postgres instance, tied to that same Vercel account.
+
+**When leadership changes:**
+
+1. Add the next person to the `fly-clvb` GitHub organization (org Settings → People → Invite member)
+   so they can edit the code.
+2. For hosting: either (a) pay for Vercel Pro to get a real shared team, or (b) have the next person
+   import `fly-clvb/Fly-Clvb-Meal-Signup` into their own free Vercel account and copy over the
+   environment variables listed below (the site's URL will change unless you're on a custom domain).
+3. Make sure the next person knows the current `STAFF_CODE` (shared staff passcode) and has an
+   `isAdmin` member account of their own.
+
 - Staff (or an admin member) create a username for each member. Members log in with that username
   and a shared temporary password, then immediately set their own password.
 - Each meal has a signup deadline (default 8:30am the day of the meal, overridable per meal).
