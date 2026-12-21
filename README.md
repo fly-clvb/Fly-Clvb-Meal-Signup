@@ -57,6 +57,8 @@ Configuration lives in `.env`:
   emails are logged to the server console instead of sent, so "forgot password" still works for local
   testing. Set all of them to actually send email (e.g. Gmail SMTP with an
   [app password](https://support.google.com/accounts/answer/185833), or any other SMTP provider).
+- `CRON_SECRET` — shared secret the weekly reminder endpoint checks for. Required for that endpoint
+  to do anything; see below.
 
 ## Deploying
 
@@ -126,3 +128,22 @@ account — so the page can't be used to check who has an account.
   password, same as the forced first-login flow.
 - Without `SMTP_*` configured, the email body (including the reset link) is printed to the server
   console instead of sent — useful for local testing, not for real members.
+
+## Weekly reminder email
+
+Every Sunday at 12:00pm America/New_York, `/api/cron/weekly-reminder` emails every member a short
+"sign up for this week's meals" prompt with a link to the site — but only if staff have actually
+posted at least one meal for the next 7 days. During summer or other breaks with no meals posted,
+it silently does nothing, so members aren't nagged for a week with no meals.
+
+- Scheduled via Vercel's **Schedules** feature (`vercel.json`), not the older "Cron Jobs" — Schedules
+  support real IANA timezones (so this correctly follows daylight saving), work on the free Hobby
+  plan, and fire within about 15 minutes of the scheduled time on Hobby (exact-minute timing needs
+  Pro).
+- The endpoint only runs if the request's `Authorization: Bearer <CRON_SECRET>` header matches the
+  `CRON_SECRET` environment variable — otherwise it returns 401. This stops randos on the internet
+  from hitting the endpoint and spamming every member; only Vercel's scheduler (or someone who knows
+  the secret) can trigger it.
+- To test it manually: `curl https://<your-domain>/api/cron/weekly-reminder -H "Authorization: Bearer <CRON_SECRET>"`.
+- To change the day/time, edit the `schedule` (cron expression) or `timezone` in `vercel.json` and
+  redeploy.

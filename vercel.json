@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "weekly-reminder": {
+      "schedule": "0 12 * * 0",
+      "timezone": "America/New_York",
+      "path": "/api/cron/weekly-reminder",
+      "requestMethod": "GET"
+    }
+  }
+}
