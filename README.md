@@ -59,6 +59,8 @@ Configuration lives in `.env`:
   [app password](https://support.google.com/accounts/answer/185833), or any other SMTP provider).
 - `CRON_SECRET` — shared secret the weekly reminder endpoint checks for. Required for that endpoint
   to do anything; see below.
+- `GROUPME_BOT_ID` — optional. If unset, the open-spot GroupMe post is logged to the server console
+  instead of sent. See "Open-spot notifications" below.
 
 ## Deploying
 
@@ -179,3 +181,21 @@ it silently does nothing, so members aren't nagged for a week with no meals.
 - To test it manually: `curl https://<your-domain>/api/cron/weekly-reminder -H "Authorization: Bearer <CRON_SECRET>"`.
 - To change the day/time, edit the `schedule` (cron expression) or `timezone` in `vercel.json` and
   redeploy.
+
+## Open-spot notifications
+
+When a member releases their spot after the deadline (see "Signups" above), every other member is
+notified right away that a spot opened up, so someone can grab it before the meal.
+
+- **Email**: every member except the one who released the spot gets an email naming the meal, its
+  time, which option it was for (if the meal has options, e.g. "a Fish spot"), and a link to claim
+  it. Uses the same `SMTP_*` configuration as the rest of the app — logged to the console instead of
+  sent if unconfigured.
+- **GroupMe**: the same message is also posted to a GroupMe group via a
+  [GroupMe bot](https://dev.groupme.com/bots) — create a bot for your group on GroupMe's developer
+  site, then set `GROUPME_BOT_ID` to its bot ID. If unset, the message is just logged to the console
+  instead (same console-log-fallback pattern as email and the weekly reminder).
+- Both channels are independent and optional — set up email only, GroupMe only, both, or neither.
+- This fires only on an actual **release** (post-deadline). Canceling before the deadline just
+  removes the sign-up silently, with no notification — there's no "spot" to announce yet since
+  sign-ups are still open to everyone at that point.

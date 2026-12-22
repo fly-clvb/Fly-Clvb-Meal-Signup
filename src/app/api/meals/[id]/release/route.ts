@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentMember } from "@/lib/memberAuth";
+import { sendEmail } from "@/lib/email";
+import { sendGroupMeMessage } from "@/lib/groupme";
+import { formatMealTimeForClub } from "@/lib/time";
 
 export async function POST(
   _req: Request,
@@ -34,6 +37,35 @@ export async function POST(
   const updated = await prisma.signup.update({
     where: { id: signup.id },
     data: { memberId: null, status: "OPEN", releasedById: member.id },
+    include: { mealOption: true },
   });
+
+  await notifyMembersOfOpenSpot({ meal, releasedBy: member, optionLabel: updated.mealOption?.label });
+
   return NextResponse.json({ ok: true, signup: updated });
+}
+
+async function notifyMembersOfOpenSpot({
+  meal,
+  releasedBy,
+  optionLabel,
+}: {
+  meal: { id: string; title: string; servedAt: Date };
+  releasedBy: { id: string; name: string };
+  optionLabel?: string;
+}) {
+  const appUrl = process.env.APP_URL ?? "http://localhost:3000";
+  const when = formatMealTimeForClub(meal.servedAt);
+  const spotDescription = optionLabel ? `a ${optionLabel} spot` : "a spot";
+  const text = `${releasedBy.name} just released ${spotDescription} for ${meal.title} (${when}) — first to sign up gets it!\n\n${appUrl}`;
+
+  const otherMembers = await prisma.member.findMany({
+    where: { id: { not: releasedBy.id } },
+    select: { name: true, email: true },
+  });
+
+  await Promise.all([
+    ...otherMembers.map((m) => sendEmail({ to: m.email, subject: `A spot opened up for ${meal.title}`, text })),
+    sendGroupMeMessage(text),
+  ]);
 }
